@@ -669,7 +669,7 @@ struct VaultPlayerControls: View {
 
   /// 业务作用：按用户明确选择的方向定位当前视频，保留原有播放或暂停意图。
   /// 参数说明：
-  /// - `forward`：为真时前进十五秒，为假时回退五秒。
+  /// - `forward`：为真时前进十五秒，为假时回退五秒。Mac 方向键触发对应按钮。
   /// 返回：当前查看有效且时长已知时可点击的定位按钮；边界由播放器限制在有效时长内。
   private func seekButton(forward: Bool) -> some View {
     Button {
@@ -685,7 +685,12 @@ struct VaultPlayerControls: View {
     }
     .buttonStyle(.borderless)
     .accessibilityLabel(forward ? "前进15秒" : "回退5秒")
-    .help(forward ? "前进 15 秒" : "回退 5 秒")
+    #if os(macOS)
+      .keyboardShortcut(forward ? .rightArrow : .leftArrow, modifiers: [])
+      .help(forward ? "前进 15 秒（→）" : "回退 5 秒（←）")
+    #else
+      .help(forward ? "前进 15 秒" : "回退 5 秒")
+    #endif
     .disabled(dragging || previewPosition != nil || playback.duration <= 0)
   }
 

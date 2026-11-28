@@ -732,6 +732,17 @@ struct VaultMediaBrowser<Actions: View>: View {
   @State private var footerHeight: CGFloat = 0
   @State private var videoScrubPosition: Double?
 
+  /// 业务作用：隐藏 Mac 视频工具栏时保留定位快捷键的注册。
+  /// 参数说明：无。
+  /// 返回：工具栏可见或 Mac 上有视频播放器时保留工具栏视图。
+  private var keepsChromeMounted: Bool {
+    #if os(macOS)
+      chromeVisible || model.playback != nil
+    #else
+      chromeVisible
+    #endif
+  }
+
   /// 业务作用：在同一查看区连续浏览图片与视频，使用浮动操作和可隐藏缩略图栏。
   /// 参数说明：无。
   /// 返回：保持原名、可左右切换的完整画面；不保存浏览顺序或播放进度。
@@ -790,7 +801,7 @@ struct VaultMediaBrowser<Actions: View>: View {
         if model.busy {
           ProgressView().tint(.white).padding(16).background(.ultraThinMaterial, in: Circle())
         }
-        if chromeVisible {
+        if keepsChromeMounted {
           VStack(spacing: 0) {
             header
               .padding(.horizontal, 8)
@@ -825,7 +836,11 @@ struct VaultMediaBrowser<Actions: View>: View {
                 .linearGradient(
                   colors: [.clear, .black.opacity(0.9)], startPoint: .top, endPoint: .bottom))
           }
-          #if os(iOS)
+          #if os(macOS)
+            .opacity(chromeVisible ? 1 : 0)
+            .allowsHitTesting(chromeVisible)
+            .accessibilityHidden(!chromeVisible)
+          #else
             .overlay(alignment: .bottomTrailing) {
               if let playback = model.playback {
                 VaultPlayerActions(
@@ -995,7 +1010,7 @@ struct VaultMediaBrowser<Actions: View>: View {
     return "\(index + 1) / \(model.browsingItems.count)"
   }
 
-  /// 业务作用：提供鼠标与键盘可用的上一项、下一项入口，边界禁用。
+  /// 业务作用：提供上一项、下一项入口。Mac 视频查看期间将方向键交给播放定位。
   /// 参数说明：
   /// - `step`：上一项 -1 或下一项 1。
   /// 返回：不越过相册边界的导航按钮。
@@ -1013,7 +1028,13 @@ struct VaultMediaBrowser<Actions: View>: View {
           in: model.browsingItems, selectedID: model.selected?.id, step: step)
           == nil
     )
-    .keyboardShortcut(step < 0 ? .leftArrow : .rightArrow, modifiers: [])
+    #if os(macOS)
+      .keyboardShortcut(
+        model.selected?.isVideo == true
+          ? nil : KeyboardShortcut(step < 0 ? .leftArrow : .rightArrow, modifiers: []))
+    #else
+      .keyboardShortcut(step < 0 ? .leftArrow : .rightArrow, modifiers: [])
+    #endif
   }
 
   /// 业务作用：把缩放或播放控制与统一媒体缩略图栏叠加在画面下方。
@@ -1025,7 +1046,11 @@ struct VaultMediaBrowser<Actions: View>: View {
       if let playback = model.playback {
         VaultPlayerControls(
           playback: playback, fullScreen: fullScreen, toggleFullScreen: toggleFullScreen,
-          rotateVideo: rotateVideo, previewPosition: videoScrubPosition)
+          rotateVideo: rotateVideo, previewPosition: videoScrubPosition
+        )
+        #if os(macOS)
+          .disabled(model.busy || model.screen != .library)
+        #endif
       } else if let image = model.image {
         HStack(spacing: 4) {
           VaultImageControls(viewport: $imageViewport, imageSize: image.size, viewportSize: size)
